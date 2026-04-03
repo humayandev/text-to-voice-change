@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>UK Male Voice Generator</title>
+
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Segoe UI', sans-serif;
+}
+
+body {
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(135deg, #4facfe, #00f2fe);
+}
+
+.container {
+  width: 420px;
+  padding: 25px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(15px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+  color: #fff;
+}
+
+h2 {
+  text-align: center;
+  margin-bottom: 15px;
+  font-weight: 600;
+}
+
+textarea {
+  width: 100%;
+  height: 120px;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  outline: none;
+  resize: none;
+  font-size: 15px;
+  margin-bottom: 15px;
+}
+
+label {
+  font-size: 14px;
+  display: block;
+  margin-bottom: 5px;
+}
+
+input[type="range"] {
+  width: 100%;
+  margin-bottom: 15px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+}
+
+button {
+  flex: 1;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.btn-primary {
+  background: #007bff;
+  color: white;
+}
+
+.btn-primary:hover {
+  background: #0056b3;
+}
+
+.btn-danger {
+  background: #ff4d4d;
+  color: white;
+}
+
+.btn-danger:hover {
+  background: #cc0000;
+}
+
+.btn-download {
+  width: 100%;
+  margin-top: 12px;
+  background: #00c851;
+  color: white;
+}
+
+.btn-download:hover {
+  background: #007e33;
+}
+
+.speed-text {
+  float: right;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🎙️ UK Male Voice</h2>
+
+<textarea id="text" placeholder="Type your text here..."></textarea>
+
+<label>Speed <span class="speed-text" id="speedVal">1</span></label>
+<input type="range" id="speed" min="0.5" max="2" step="0.1" value="1">
+
+<div class="row">
+  <button class="btn-primary" onclick="speak()">▶ Speak</button>
+  <button class="btn-danger" onclick="stop()">⏹ Stop</button>
+</div>
+
+<button class="btn-download" onclick="downloadAudio()">⬇ Download Audio</button>
+
+</div>
+
+<script>
+let selectedVoice = null;
+
+// Load voice
+function loadVoice() {
+  let voices = speechSynthesis.getVoices();
+
+  if (voices.length === 0) {
+    setTimeout(loadVoice, 200);
+    return;
+  }
+
+  selectedVoice = voices.find(v =>
+    v.name.toLowerCase().includes("google") &&
+    v.lang === "en-GB" &&
+    !isFemale(v.name)
+  );
+
+  if (!selectedVoice) {
+    selectedVoice = voices.find(v =>
+      v.lang === "en-GB" &&
+      !isFemale(v.name)
+    );
+  }
+
+  if (!selectedVoice) {
+    selectedVoice = voices.find(v => v.lang === "en-GB");
+  }
+
+  console.log("Selected Voice:", selectedVoice);
+}
+
+// Female detect
+function isFemale(name) {
+  name = name.toLowerCase();
+  return (
+    name.includes("female") ||
+    name.includes("zira") ||
+    name.includes("samantha") ||
+    name.includes("emma") ||
+    name.includes("olivia")
+  );
+}
+
+// Speed UI
+document.getElementById("speed").addEventListener("input", function() {
+  document.getElementById("speedVal").innerText = this.value;
+});
+
+// Speak
+function speak() {
+  const text = document.getElementById("text").value;
+  if (!text) return alert("Write something!");
+
+  const speed = document.getElementById("speed").value;
+
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
+
+  utterance.rate = speed;
+
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
+}
+
+// Stop
+function stop() {
+  speechSynthesis.cancel();
+}
+
+// Download
+function downloadAudio() {
+  const text = document.getElementById("text").value;
+
+  if (!text) return alert("Write text first!");
+
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
+
+  const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  const dest = audioContext.createMediaStreamDestination();
+
+  const mediaRecorder = new MediaRecorder(dest.stream);
+  let chunks = [];
+
+  mediaRecorder.ondataavailable = e => chunks.push(e.data);
+
+  mediaRecorder.onstop = () => {
+    const blob = new Blob(chunks, { type: "audio/wav" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "uk-voice.wav";
+    a.click();
+  };
+
+  mediaRecorder.start();
+
+  speechSynthesis.speak(utterance);
+
+  utterance.onend = () => {
+    setTimeout(() => mediaRecorder.stop(), 500);
+  };
+}
+
+// Init
+speechSynthesis.onvoiceschanged = loadVoice;
+</script>
+
+</body>
+</html>
